@@ -4,6 +4,9 @@ import javafx.scene.control.Alert;
 
 import javax.json.Json;
 import javax.json.JsonArray;
+import javax.json.JsonObject;
+import javax.json.JsonString;
+import javax.json.JsonValue;
 import javax.json.JsonReader;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -12,7 +15,9 @@ import java.io.StringReader;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 public class MagidConnector {
     URL url;
@@ -29,8 +34,45 @@ public class MagidConnector {
     // The command that carries a reply to the story; cmd itself only names server commands (set-xml, list-xmls, …).
     public static final String STORY_REPLY = "story-reply";
 
+    // The caller's access, from the session start and the set-xml answer (access-level, allowed-categories; Magid
+    // server, 2026-11-30). null until the server announces it: an older server never does, and then mayUse allows all.
+    private String accessLevel = null;
+    private Set<String> allowedCategories = null;
+
     public void setSessionId(String clientId) {
         this.sessionId = clientId;
+        if (clientId == null || clientId.isEmpty()) {
+            // no session, no access: the next session announces its own
+            accessLevel = null;
+            allowedCategories = null;
+        }
+    }
+
+    // Takes access-level and allowed-categories from an answer that has them (the session start, set-xml).
+    public void applyAccess(JsonObject answer) {
+        if (!answer.containsKey("access-level")) return;
+        accessLevel = answer.getString("access-level", null);
+        JsonValue categories = answer.get("allowed-categories");
+        if (categories != null && categories.getValueType() == JsonValue.ValueType.ARRAY) {
+            Set<String> names = new LinkedHashSet<>();
+            for (JsonValue category : categories.asJsonArray()) {
+                if (category instanceof JsonString name) names.add(name.getString());
+            }
+            allowedCategories = names;
+        } else {
+            allowedCategories = null;
+        }
+    }
+
+    // Whether the caller may use a command category (e.g. "restart" for reload-xml, "choose-story" for set-xml), as the
+    // server announced it. Everything until it has announced its categories; the server still refuses what it doesn't allow.
+    public boolean mayUse(String category) {
+        return allowedCategories == null || allowedCategories.contains(category);
+    }
+
+    // The caller's access level (anon, user, moderator, admin); null until the server announces it.
+    public String getAccessLevel() {
+        return accessLevel;
     }
 
     public void setFileRequestToken(String fiReTo) {

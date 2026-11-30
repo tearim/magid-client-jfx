@@ -53,6 +53,8 @@ public class MagidMainController {
 
             // 3. Show the dialog and wait for the user to click "OK"
             alert.showAndWait();
+        } else if ( !connector.mayUse("restart") ) {
+            showMessage("Resetting the story isn't allowed for you on this server.");
         } else {
             String rawResponse = connector.getResponse("reload-xml");
             //System.out.println(rawResponse);

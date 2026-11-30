@@ -9,10 +9,13 @@ import javafx.scene.control.*;
 import javafx.stage.Stage;
 import magid.connector.MagidConnector;
 
+import javax.json.Json;
 import javax.json.JsonArray;
 import javax.json.JsonObject;
+import javax.json.JsonReader;
 import javax.json.JsonValue;
 import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -190,11 +193,25 @@ public class OptionsController {
     }
 
     public void requestSelectedXml()  {
+        if ( !connector.mayUse("choose-story") ) {
+            mainController.showMessage("Choosing a story isn't allowed for you on this server.");
+            return;
+        }
         XmlsData current = xmlListChoiceBox.getValue();
         setXmlStatusOnLabel(xmlListChoiceBox.getValue().toString());
         String response = connector.requestXml(current.path);
+        applyAccessFrom(response);
         if ( JsonUtils.getStringIfSet(response, "status").equals("The server was reloaded.") ) {
             mainController.showMessage("The server has been reloaded");
+        }
+    }
+
+    // The set-xml answer carries the caller's access for the new story; a server before 2026-11-30 sends none.
+    private void applyAccessFrom(String response) {
+        try (JsonReader json = Json.createReader(new StringReader(response))) {
+            connector.applyAccess(json.readObject());
+        } catch (Exception ignored) {
+            // not a JSON object: nothing to take
         }
     }
     private static void putSettingsIntoMap(Map<String, Object> map) {

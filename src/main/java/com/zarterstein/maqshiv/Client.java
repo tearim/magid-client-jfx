@@ -136,6 +136,7 @@ public class Client {
                 if ( jsonResult.containsKey("session-id")) {
                     connector.setSessionId( jsonResult.getString("session-id"));
                     connector.setFileRequestToken( jsonResult.getString("file-request-token"));
+                    connector.applyAccess(jsonResult);
                     proceedWith("");
                     return null;
                 }
